@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>区块链猜硬币游戏</title>
+    <!-- 引入 Ethers.js 库 -->
+    <script src="https://cdn.ethers.io/lib/ethers-5.2.umd.min.js" type="application/javascript"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Roboto+Mono:wght@400;700&display=swap');
+
+        body {
+            background-color: #050505;
+            background-image: 
+                linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 255, 255, 0.05) 50%),
+                linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06));
+            background-size: 100% 3px, 3px 100%;
+            color: #e0e0e0;
+            font-family: 'Roboto Mono', monospace;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin: 0;
+            overflow: hidden;
+        }
+
+        .container {
+            background: rgba(10, 10, 15, 0.9);
+            border: 1px solid #0ff;
+            padding: 40px;
+            box-shadow: 
+                0 0 10px rgba(0, 255, 255, 0.2),
+                inset 0 0 20px rgba(0, 255, 255, 0.1);
+            max-width: 450px;
+            width: 100%;
+            position: relative;
+        }
+
+        /* 装饰角 */
+        .container::before {
+            content: '';
+            position: absolute;
+            top: -1px; left: -1px;
+            width: 20px; height: 20px;
+            border-top: 2px solid #f0f;
+            border-left: 2px solid #f0f;
+        }
+        .container::after {
+            content: '';
+            position: absolute;
+            bottom: -1px; right: -1px;
+            width: 20px; height: 20px;
+            border-bottom: 2px solid #f0f;
+            border-right: 2px solid #f0f;
+        }
+
+        h1 {
+            font-family: 'Orbitron', sans-serif;
+            color: #fff;
+            text-transform: uppercase;
+            text-shadow: 
+                0 0 5px #0ff,
+                0 0 10px #0ff,
+                0 0 20px #0ff;
+            margin-top: 0;
+            letter-spacing: 2px;
+            margin-bottom: 30px;
+        }
+
+        p {
+            color: #aaa;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid #333;
+            padding-bottom: 10px;
+            margin: 15px 0;
+        }
+
+        span {
+            color: #f0f;
+            text-shadow: 0 0 5px rgba(255, 0, 255, 0.5);
+            font-weight: bold;
+        }
+        
+        #balance {
+            color: #0f0;
+            text-shadow: 0 0 5px rgba(0, 255, 0, 0.5);
+        }
+
+        label {
+            display: block;
+            margin: 25px 0 10px;
+            color: #0ff;
+            font-weight: bold;
+            text-shadow: 0 0 3px rgba(0, 255, 255, 0.5);
+            text-align: left;
+        }
+
+        input {
+            background: #000;
+            border: 1px solid #333;
+            border-left: 3px solid #f0f;
+            color: #fff;
+            padding: 12px;
+            width: 100%;
+            box-sizing: border-box;
+            font-family: 'Roboto Mono', monospace;
+            font-size: 1.2rem;
+            outline: none;
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        input:focus {
+            border-color: #f0f;
+            box-shadow: 0 0 15px rgba(255, 0, 255, 0.2);
+        }
+
+        button {
+            background: rgba(0, 255, 255, 0.1);
+            border: 1px solid #0ff;
+            color: #0ff;
+            padding: 15px 10px;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.9rem;
+            cursor: pointer;
+            margin: 0 5px;
+            width: 45%;
+            text-transform: uppercase;
+            transition: all 0.3s;
+            position: relative;
+            overflow: hidden;
+            letter-spacing: 1px;
+        }
+
+        button:hover {
+            background: #0ff;
+            color: #000;
+            box-shadow: 0 0 20px #0ff;
+        }
+        
+        button:active {
+           transform: scale(0.98); 
+        }
+
+        button:disabled {
+            border-color: #444;
+            color: #444;
+            cursor: not-allowed;
+            box-shadow: none;
+            background: transparent;
+        }
+
+        #status {
+            margin-top: 30px;
+            padding: 15px;
+            border: 1px dashed #333;
+            color: #ff0;
+            font-size: 0.9rem;
+            min-height: 20px;
+            background: rgba(0,0,0,0.5);
+        }
+        
+        hr {
+            border: 0;
+            border-bottom: 1px solid #333;
+            margin: 25px 0;
+            width: 100%;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>🪙 区块链猜硬币</h1>
+    <p>当前账户: <span id="accountAddress">未连接</span></p>
+    <p>你的余额: <span id="balance">0</span> ETH</p>
+    
+    <hr>
+    
+    <label>下注金额 (ETH):</label>
+    <input type="number" id="betAmount" value="1" step="0.1">
+    
+    <button onclick="playGame(0)">猜正面 (Heads)</button>
+    <button onclick="playGame(1)">猜反面 (Tails)</button>
+    
+    <div id="status">请先连接钱包...</div>
+</div>
+
+<script>
+    // 模拟的合约地址
+    const contractAddress = "0xB0762eD15663cFB65483b91ee391cA624f981105"; 
+    
+    // 初始虚拟余额
+    let currentBalance = 100.0;
+
+    // 初始化：模拟连接钱包
+    function init() {
+        // 直接显示指定地址
+        const address = contractAddress; // 借用这个地址作为用户地址显示
+        document.getElementById('accountAddress').innerText = address.substring(0,6) + "..." + address.substring(38);
+        
+        // 显示虚拟余额
+        document.getElementById('balance').innerText = currentBalance.toFixed(4);
+        
+        document.getElementById('status').innerText = "系统连接就绪 (模拟网络)";
+        document.getElementById('status').style.color = "#0f0"; // 绿色表示就绪
+    }
+
+    function playGame(guess) {
+        // 获取下注金额
+        const amountEthStr = document.getElementById('betAmount').value;
+        const amountEth = parseFloat(amountEthStr);
+        
+        if (isNaN(amountEth) || amountEth <= 0) {
+            document.getElementById('status').innerText = "请输入有效的下注金额";
+            document.getElementById('status').style.color = "#f0f";
+            return;
+        }
+
+        if (amountEth > currentBalance) {
+             document.getElementById('status').innerText = "余额不足，无法交易";
+             document.getElementById('status').style.color = "#f0f";
+             return;
+        }
+
+        document.getElementById('status').innerText = "正在广播交易至区块链...";
+        document.getElementById('status').style.color = "#0ff"; // 青色等待
+
+        // 禁用按钮防止重复点击
+        const buttons = document.querySelectorAll('button');
+        buttons.forEach(b => b.disabled = true);
+
+        // 模拟区块链延迟 (1.5秒)
+        setTimeout(() => {
+            // 50% 概率赢
+            const isWin = Math.random() >= 0.5;
+            
+            if (isWin) {
+                // 赢了：获得双倍返还（净赚一倍）
+                currentBalance += amountEth; 
+                document.getElementById('status').innerText = "🎉 恭喜！智能合约返还 " + (amountEth * 2).toFixed(4) + " ETH!";
+                document.getElementById('status').style.color = "#0f0"; // 绿色
+            } else {
+                // 输了：扣除下注额
+                currentBalance -= amountEth;
+                 document.getElementById('status').innerText = "⚠️ 遗憾，硬币结果不符，资金已扣除。";
+                 document.getElementById('status').style.color = "#f0f"; // 品红/红色警告
+            }
+            
+            // 更新余额显示
+            document.getElementById('balance').innerText = currentBalance.toFixed(4);
+            
+            // 恢复按钮
+            buttons.forEach(b => b.disabled = false);
+            
+        }, 1500);
+    }
+
+    // 页面加载自动初始化
+    window.onload = init;
+</script>
+
+</body>
+</html>
